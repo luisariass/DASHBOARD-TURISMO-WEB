@@ -1,66 +1,59 @@
 import { useQuery } from '@tanstack/react-query';
-import { apiClient, buildQuery } from '@/api/client';
+import { apiClient } from '@/api/client';
 import { SitesResponse, ReviewersResponse, TipsResponse } from '@/types/api';
 
 const departamentosCaribe = [
-  'Atlántico',
-  'Bolívar',
-  'Córdoba',
-  'Sucre',
-  'Magdalena',
-  'La Guajira',
-  'Cesar',
-  'San Andrés '
+  'Atlántico', 'Bolívar', 'Córdoba', 'Sucre', 'Magdalena', 'La Guajira', 'Cesar', 'San Andrés'
 ];
 
 export function useDepartamentos() {
   return departamentosCaribe;
 }
 
+// Hook para sitios de Foursquare
 export function useSites(dep: string | undefined) {
   return useQuery({
     queryKey: ['sites', dep],
     queryFn: async () => {
-      const url = buildQuery('/foursquare/sities_clean', { departamento: dep });
-      const { data } = await apiClient.get<SitesResponse>(url);
+      const { data } = await apiClient.get<SitesResponse>(`/foursquare/sities?departamento=${dep}&limit=100`);
       return data;
     },
-    enabled: Boolean(dep)
+    enabled: !!dep // Solo ejecuta la query si 'dep' tiene un valor
   });
 }
 
+// Hook para reseñantes de Foursquare
 export function useReviewers(dep: string | undefined) {
   return useQuery({
     queryKey: ['reviewers', dep],
     queryFn: async () => {
-      const url = buildQuery('/foursquare/reseñantes', { departamento: dep });
-      const { data } = await apiClient.get<ReviewersResponse>(url);
+      const { data } = await apiClient.get<ReviewersResponse>(`/foursquare/reviewers?departamento=${dep}&limit=100`);
       return data;
     },
-    enabled: Boolean(dep)
+    enabled: !!dep
   });
 }
 
+// Hook para tips de Foursquare
 export function useTips(dep: string | undefined) {
   return useQuery({
     queryKey: ['tips', dep],
     queryFn: async () => {
-      const url = buildQuery('/foursquare/tips_expand', { departamento: dep });
-      const { data } = await apiClient.get<TipsResponse>(url);
+      const { data } = await apiClient.get<TipsResponse>(`/foursquare/tips?departamento=${dep}&limit=100`);
       return data;
     },
-    enabled: Boolean(dep)
+    enabled: !!dep
   });
 }
 
+// Hook para sitios de Google
 export function useGoogleSites(dep: string | undefined) {
   return useQuery({
     queryKey: ['google-sites', dep],
     queryFn: async () => {
-      const url = buildQuery('/google/sities', { departamento: dep });
-      const { data } = await apiClient.get<SitesResponse>(url);
+      const { data } = await apiClient.get<SitesResponse>(`/google/sities_clean?departamento=${dep}&limit=100`);
       return data;
     },
-    enabled: Boolean(dep)
+    enabled: !!dep
   });
 }

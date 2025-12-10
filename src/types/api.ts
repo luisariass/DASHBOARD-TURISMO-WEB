@@ -1,46 +1,55 @@
-export type Site = {
-  nombre: string;
+// --- Modelos de Entidades ---
+
+// Representa un sitio de Foursquare o Google
+export interface Site {
+  _id: string;
+  nombre?: string;
+  municipio?: string;
+  departamento?: string;
   categoria?: string;
-  departamento: string;
-  municipio?: string;
-  latitude?: number;
-  longitude?: number;
+  // Foursquare-specific
+  rating?: number;
+  // Google-specific
   puntuacion?: number;
-};
+}
 
-export type Reviewer = {
-  nombre: string;
+// Representa un reseñante
+export interface Reviewer {
+  _id: string;
+  nombre?: string;
   municipio?: string;
-  departamento: string;
-};
+  departamento?: string;
+}
 
-export type Tip = {
-  user_id?: string;
+// Representa el objeto 'tip' anidado, tal como viene de la BD
+export interface TipDetails {
+  tip_id: string;
+  comment?: string;
+  date?: string;
+}
+
+// Representa un tip expandido de la respuesta de la API
+export interface Tip {
   user_name?: string;
-  user_location?: string;
   municipio?: string;
-  departamento: string;
-  fecha_actualizacion?: string;
-  tip?: string;
-};
+  departamento?: string;
+  tip: TipDetails; // Objeto anidado
+}
 
-export type SitesResponse = {
-  fuente: string;
-  departamento: string;
+
+// --- Modelos de Respuesta de la API ---
+
+export interface SitesResponse {
   total: number;
   sitios: Site[];
-};
+}
 
-export type ReviewersResponse = {
-  fuente: string;
-  departamento: string;
+export interface ReviewersResponse {
   total: number;
   reseñantes: Reviewer[];
-};
+}
 
-export type TipsResponse = {
-  fuente: string;
-  departamento: string;
+export interface TipsResponse {
   total_tips: number;
   tips: Tip[];
-};
+}

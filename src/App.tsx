@@ -1,16 +1,19 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useDepartamentos, useSites, useReviewers, useTips, useGoogleSites } from '@/hooks/useApi';
 import { StatsCard } from '@/components/StatsCard';
 import { Site, Reviewer, Tip } from '@/types/api';
 
-function DataTable<T extends Record<string, unknown>>({
+// Componente genérico para mostrar tablas de datos
+function DataTable<T extends Record<string, any>>({
   rows,
   columns
 }: {
   rows: T[];
-  columns: { key: keyof T; label: string }[];
+  columns: { key: keyof T | string; label: string, render?: (row: T) => React.ReactNode }[];
 }) {
-  if (!rows.length) return <div className="muted">Sin datos para mostrar.</div>;
+  if (!rows || rows.length === 0) {
+    return <div className="muted">Sin datos para mostrar.</div>;
+  }
   return (
     <div className="card">
       <table className="table">
@@ -25,7 +28,9 @@ function DataTable<T extends Record<string, unknown>>({
           {rows.map((row, idx) => (
             <tr key={idx}>
               {columns.map(col => (
-                <td key={String(col.key)}>{String(row[col.key] ?? '')}</td>
+                <td key={String(col.key)}>
+                  {col.render ? col.render(row) : row[col.key as keyof T]}
+                </td>
               ))}
             </tr>
           ))}
@@ -47,31 +52,19 @@ export default function App() {
   const departamentos = useDepartamentos();
   const [departamento, setDepartamento] = useState<string | undefined>();
 
-  const {
-    data: sitesData,
-    isLoading: loadingSites,
-    isError: errorSites
-  } = useSites(departamento);
-  const {
-    data: reviewersData,
-    isLoading: loadingReviewers,
-    isError: errorReviewers
-  } = useReviewers(departamento);
+  const { data: sitesData, isLoading: loadingSites, isError: errorSites } = useSites(departamento);
+  const { data: reviewersData, isLoading: loadingReviewers, isError: errorReviewers } = useReviewers(departamento);
   const { data: tipsData, isLoading: loadingTips, isError: errorTips } = useTips(departamento);
-  const {
-    data: googleData,
-    isLoading: loadingGoogle,
-    isError: errorGoogle
-  } = useGoogleSites(departamento);
+  const { data: googleData, isLoading: loadingGoogle, isError: errorGoogle } = useGoogleSites(departamento);
 
   const totalSites = sitesData?.total ?? 0;
   const totalReviewers = reviewersData?.total ?? 0;
   const totalTips = tipsData?.total_tips ?? 0;
+  
   const googleAvg = useMemo(() => {
-    const list = googleData?.sitios ?? [];
-    if (!list.length) return 'N/D';
-    const sum = list.reduce((acc, s) => acc + (s.puntuacion ?? 0), 0);
-    return (sum / list.length).toFixed(2);
+    if (!googleData?.sitios || googleData.sitios.length === 0) return 'N/D';
+    const sum = googleData.sitios.reduce((acc, s) => acc + (s.puntuacion ?? 0), 0);
+    return (sum / googleData.sitios.length).toFixed(2);
   }, [googleData]);
 
   return (
@@ -118,11 +111,11 @@ export default function App() {
             {errorSites && <ErrorMessage message="Error cargando sitios" />}
             {sitesData && (
               <DataTable<Site>
-                rows={sitesData.sitios.slice(0, 50)}
+                rows={sitesData.sitios}
                 columns={[
                   { key: 'nombre', label: 'Nombre' },
                   { key: 'categoria', label: 'Categoría' },
-                  { key: 'municipio', label: 'Municipio' }
+                  { key: 'rating', label: 'Rating' }
                 ]}
               />
             )}
@@ -134,7 +127,7 @@ export default function App() {
             {errorReviewers && <ErrorMessage message="Error cargando reseñantes" />}
             {reviewersData && (
               <DataTable<Reviewer>
-                rows={reviewersData.reseñantes.slice(0, 50)}
+                rows={reviewersData.reseñantes}
                 columns={[
                   { key: 'nombre', label: 'Nombre' },
                   { key: 'municipio', label: 'Municipio' }
@@ -149,11 +142,15 @@ export default function App() {
             {errorTips && <ErrorMessage message="Error cargando tips" />}
             {tipsData && (
               <DataTable<Tip>
-                rows={tipsData.tips.slice(0, 50)}
+                rows={tipsData.tips}
                 columns={[
                   { key: 'user_name', label: 'Usuario' },
                   { key: 'municipio', label: 'Municipio' },
-                  { key: 'tip', label: 'Tip' }
+                  { 
+                    key: 'tip.comment', 
+                    label: 'Comentario',
+                    render: (row) => row.tip.comment 
+                  }
                 ]}
               />
             )}
@@ -165,12 +162,11 @@ export default function App() {
             {errorGoogle && <ErrorMessage message="Error cargando sitios de Google" />}
             {googleData && (
               <DataTable<Site>
-                rows={googleData.sitios.slice(0, 50)}
+                rows={googleData.sitios}
                 columns={[
                   { key: 'nombre', label: 'Nombre' },
                   { key: 'puntuacion', label: 'Puntuación' },
-                  { key: 'categoria', label: 'Categoría' },
-                  { key: 'municipio', label: 'Municipio' }
+                  { key: 'categoria', label: 'Categoría' }
                 ]}
               />
             )}
