@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/api/client';
-import { SitesResponse, ReviewersResponse, TipsResponse } from '@/types/api';
+import { SitesResponse, ReviewersResponse, TipsResponse, HeatmapResponse } from '@/types/api';
 
 const departamentosCaribe = [
   'Atlántico', 'Bolívar', 'Córdoba', 'Sucre', 'Magdalena', 'La Guajira', 'Cesar', 'San Andrés'
@@ -53,6 +53,17 @@ export function useGoogleSites(dep: string | undefined) {
     queryFn: async () => {
       const { data } = await apiClient.get<SitesResponse>(`/google/sities_clean?departamento=${dep}&limit=100`);
       return data;
+    },
+    enabled: !!dep
+  });
+}
+
+export function useHeatmapData(dep: string | undefined) {
+  return useQuery({
+    queryKey: ['heatmap', dep],
+    queryFn: async () => {
+      const { data } = await apiClient.get<HeatmapResponse>(`/foursquare/heatmap?departamento=${dep}`);
+      return data.points;
     },
     enabled: !!dep
   });

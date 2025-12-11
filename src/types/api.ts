@@ -53,3 +53,13 @@ export interface TipsResponse {
   total_tips: number;
   tips: Tip[];
 }
+export interface HeatmapPoint {
+  lat: number;
+  lng: number;
+  weight: number;
+}
+
+export interface HeatmapResponse {
+  total: number;
+  points: HeatmapPoint[];
+}
