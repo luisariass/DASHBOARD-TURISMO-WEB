@@ -205,9 +205,9 @@ export default function App() {
                 <p className="section-subtitle">Resumen de los datos turísticos disponibles</p>
               </div>
               <div className="stats-grid">
-                <StatCard icon="📍" value={totalSites} label="Sitios Foursquare" />
-                <StatCard icon="👥" value={totalReviewers} label="Reseñantes Activos" />
-                <StatCard icon="💬" value={totalTips} label="Tips y Comentarios" />
+                <StatCard icon="📍" value={totalSites} label="Sitios" />
+                <StatCard icon="👥" value={totalReviewers} label="Reseñantes" />
+                <StatCard icon="💬" value={totalTips} label="Reseñas" />
                 <StatCard icon="⭐" value={googleAvg} label="Rating Google Promedio" variant="gold" />
               </div>
             </div>
@@ -297,7 +297,7 @@ export default function App() {
                     title="👥 Reseñantes"
                     rows={reviewersData?.reseñantes ?? []}
                     columns={[
-                      { key: 'nombre', label: 'Nombre' },
+                      { key: 'user_name', label: 'Nombre' },
                       { key: 'municipio', label: 'Municipio' },
                     ]}
                   />
