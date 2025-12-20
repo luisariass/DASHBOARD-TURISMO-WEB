@@ -16,7 +16,8 @@ export interface Site {
 // Representa un reseñante
 export interface Reviewer {
   _id: string;
-  nombre?: string;
+  user_id?: string;
+  user_name?: string;
   municipio?: string;
   departamento?: string;
 }
