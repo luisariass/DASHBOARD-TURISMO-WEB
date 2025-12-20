@@ -55,9 +55,9 @@ export interface TipsResponse {
   tips: Tip[];
 }
 export interface HeatmapPoint {
-  lat: number;
-  lng: number;
-  weight: number;
+  latitude: number;
+  longitude: number;
+  //weight: number;
 }
 
 export interface HeatmapResponse {

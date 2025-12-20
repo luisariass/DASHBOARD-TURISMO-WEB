@@ -8,7 +8,7 @@ import { LatLngExpression } from 'leaflet';
 declare const L: any;
 
 interface HeatmapProps {
-  points: { lat: number; lng: number; weight: number }[];
+  points: { latitude: number; longitude: number}[];
 }
 
 const Heatmap: React.FC<HeatmapProps> = ({ points }) => {
@@ -19,7 +19,7 @@ const Heatmap: React.FC<HeatmapProps> = ({ points }) => {
       const map = mapRef.current;
       
       // Preparamos los datos para leaflet.heat: [lat, lng, intensity]
-      const heatPoints: [number, number, number][] = points.map(p => [p.lat, p.lng, p.weight]);
+      const heatPoints: [number, number, number][] = points.map(p => [p.latitude, p.longitude, 1]);
 
       // Añadimos la capa de calor al mapa
       L.heatLayer(heatPoints, {
@@ -29,7 +29,7 @@ const Heatmap: React.FC<HeatmapProps> = ({ points }) => {
       }).addTo(map);
 
       // Centramos el mapa en el primer punto como ejemplo
-      map.setView([points[0].lat, points[0].lng], 10);
+      map.setView([points[0].latitude, points[0].longitude], 10);
     }
   }, [points]);
 
@@ -38,7 +38,7 @@ const Heatmap: React.FC<HeatmapProps> = ({ points }) => {
       center={[6.244, -75.581]} // Coordenadas por defecto (ej. Medellín)
       zoom={6}
       style={{ height: '400px', width: '100%', borderRadius: '12px' }}
-      whenCreated={mapInstance => { mapRef.current = mapInstance; }}
+      ref={mapRef}
     >
       <TileLayer
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

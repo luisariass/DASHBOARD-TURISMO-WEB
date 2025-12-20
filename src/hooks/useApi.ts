@@ -3,7 +3,7 @@ import { apiClient } from '@/api/client';
 import { SitesResponse, ReviewersResponse, TipsResponse, HeatmapResponse } from '@/types/api';
 
 const departamentosCaribe = [
-  'Atlántico', 'Bolívar', 'Córdoba', 'Sucre', 'Magdalena', 'La Guajira', 'Cesar', 'San Andrés'
+  'Atlántico', 'Bolívar', 'Córdoba', 'Sucre', 'Magdalena', 'La Guajira', 'Cesar', 'Archipiélago De San Andrés Providencia Y Santa Catalina'
 ];
 
 export function useDepartamentos() {
