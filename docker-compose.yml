@@ -1,0 +1,19 @@
+services:
+  web:
+    build:
+      context: .
+      args:
+        # Se resuelve en tiempo de build (Vite inlinea las VITE_* en el
+        # bundle). "/api" hace que las llamadas pasen por el proxy de Nginx
+        # definido en nginx.conf, que apunta al servicio 'api' del repo API.
+        VITE_API_BASE_URL: /api
+    ports:
+      - "5173:80" # Nginx escucha en 80 dentro del contenedor
+
+# Red compartida con el repo API, necesaria para que el proxy_pass de Nginx
+# resuelva el host 'api'. Créala una sola vez con:
+#   docker network create dashboard_net
+networks:
+  default:
+    external: true
+    name: dashboard_net

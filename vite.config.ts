@@ -10,7 +10,7 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
-  // --- AÑADIR ESTA SECCIÓN ---
-  // Le dice a Vite que cargue las variables de entorno desde la carpeta raíz del proyecto
-  envDir: '..', 
+  // envDir ya no se define: el .env vive en la raíz de este repo, que es el
+  // valor por defecto. Antes apuntaba a '..' porque el frontend era una
+  // subcarpeta del monorepo.
 })

@@ -1,0 +1,12 @@
+# Node / build
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# Entorno: nunca commitear secretos, sí la plantilla
+.env
+.env.*
+.ENV
+.ENV.*
+!.env.example
