@@ -16,6 +16,3 @@ export function buildQuery(path: string, params?: Record<string, string | number
   });
   return url.toString();
 }
-
-
-

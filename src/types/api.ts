@@ -64,3 +64,9 @@ export interface HeatmapResponse {
   total: number;
   points: HeatmapPoint[];
 }
+
+// Respuesta de /categorias y /municipios
+export interface NameListResponse {
+  total: number;
+  nombres: string[];
+}
