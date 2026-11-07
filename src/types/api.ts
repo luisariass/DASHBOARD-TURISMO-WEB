@@ -1,16 +1,14 @@
 // --- Modelos de Entidades ---
 
-// Representa un sitio de Foursquare o Google
+// Representa un sitio turístico (Foursquare o Google Maps).
+// Ambas fuentes retornan el mismo contrato gracias al DTO unificado de la API.
 export interface Site {
   _id: string;
   nombre?: string;
   municipio?: string;
   departamento?: string;
   categoria?: string;
-  // Foursquare-specific
-  rating?: number;
-  // Google-specific
-  puntuacion?: number;
+  puntuacion?: number; // Campo unificado (antes "rating" en Foursquare)
 }
 
 // Representa un reseñante
@@ -25,8 +23,12 @@ export interface Reviewer {
 // Representa el objeto 'tip' anidado, tal como viene de la BD
 export interface TipDetails {
   tip_id: string;
-  comment?: string;
+  site_id?: string;
   date?: string;
+  reviewed_place?: string;
+  reviewed_category?: string | null;
+  comment?: string;
+  score?: number | null;
 }
 
 // Representa un tip expandido de la respuesta de la API
@@ -36,7 +38,6 @@ export interface Tip {
   departamento?: string;
   tip: TipDetails; // Objeto anidado
 }
-
 
 // --- Modelos de Respuesta de la API ---
 
@@ -54,10 +55,14 @@ export interface TipsResponse {
   total_tips: number;
   tips: Tip[];
 }
+
 export interface HeatmapPoint {
+  _id?: string;
+  nombre?: string;
+  categoria?: string;
+  puntuacion?: number;
   latitude: number;
   longitude: number;
-  //weight: number;
 }
 
 export interface HeatmapResponse {
@@ -66,7 +71,9 @@ export interface HeatmapResponse {
 }
 
 // Respuesta de /categorias y /municipios
-export interface NameListResponse {
+export interface NameListResponseDto {
   total: number;
   nombres: string[];
 }
+
+export type NameListResponse = NameListResponseDto;
