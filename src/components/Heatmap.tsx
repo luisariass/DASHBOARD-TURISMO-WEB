@@ -1,50 +1,241 @@
-import React, { useEffect, useRef } from 'react';
-import { MapContainer, TileLayer } from 'react-leaflet';
+import React, { useEffect, useRef, useState } from 'react';
+import { MapContainer, TileLayer, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet.heat';
-import { LatLngExpression } from 'leaflet';
+import 'leaflet.markercluster';
+import 'leaflet.markercluster/dist/MarkerCluster.css';
+import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
+import { getDepartmentGeo, CARIBE_BOUNDS } from '@/data/departments';
+import { HeatmapPoint } from '@/types/api';
 
-// Declaramos 'heatLayer' para que TypeScript lo reconozca
+// Leaflet global con plugins (heatLayer y markerClusterGroup)
 declare const L: any;
 
 interface HeatmapProps {
-  points: { latitude: number; longitude: number}[];
+  points: HeatmapPoint[];
+  departamento?: string;
+  municipio?: string;
 }
 
-const Heatmap: React.FC<HeatmapProps> = ({ points }) => {
-  const mapRef = useRef<any>(null);
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
 
+function createMarkerIcon(puntuacion?: number | null) {
+  const isGood = (puntuacion ?? 0) >= 8.0;
+  const badgeClass = isGood ? 'pin-accent' : 'pin-teal';
+
+  return L.divIcon({
+    className: 'custom-map-icon',
+    html: `
+      <div class="map-pin-pill ${badgeClass}">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 21s-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-7 11-7 11Z" />
+          <circle cx="12" cy="10" r="2.5" />
+        </svg>
+        ${puntuacion != null ? `<span>${puntuacion.toFixed(1)}</span>` : ''}
+      </div>
+    `,
+    iconSize: [36, 26],
+    iconAnchor: [18, 26],
+    popupAnchor: [0, -26],
+  });
+}
+
+/**
+ * Controlador de capas del mapa:
+ * 1. Encuadre automático (fitBounds) por departamento o municipio.
+ * 2. Capa de calor (Heatmap).
+ * 3. Capa de clústeres y marcadores interactivos con popups de información.
+ */
+function MapLayers({
+  points,
+  departamento,
+  municipio,
+  showHeat,
+  showMarkers,
+}: HeatmapProps & { showHeat: boolean; showMarkers: boolean }) {
+  const map = useMap();
+  const heatLayerRef = useRef<any>(null);
+  const clusterLayerRef = useRef<any>(null);
+
+  // 1) Encuadre dinámico
   useEffect(() => {
-    if (mapRef.current && points.length > 0) {
-      const map = mapRef.current;
-      
-      // Preparamos los datos para leaflet.heat: [lat, lng, intensity]
-      const heatPoints: [number, number, number][] = points.map(p => [p.latitude, p.longitude, 1]);
+    // Si hay un municipio seleccionado y tenemos puntos, enfocar en esos puntos
+    if (municipio && points.length > 0) {
+      const validCoords = points
+        .filter((p) => p.latitude && p.longitude)
+        .map((p) => [p.latitude, p.longitude] as [number, number]);
 
-      // Añadimos la capa de calor al mapa
-      L.heatLayer(heatPoints, {
-        radius: 25,
-        blur: 15,
-        maxZoom: 18,
-      }).addTo(map);
-
-      // Centramos el mapa en el primer punto como ejemplo
-      map.setView([points[0].latitude, points[0].longitude], 10);
+      if (validCoords.length > 0) {
+        const bounds = L.latLngBounds(validCoords);
+        map.fitBounds(bounds, { padding: [50, 50], maxZoom: 14 });
+        return;
+      }
     }
-  }, [points]);
+
+    // Encuadre por departamento
+    const geo = getDepartmentGeo(departamento);
+    if (geo) {
+      map.fitBounds(geo.bounds, { padding: [24, 24] });
+    } else {
+      map.fitBounds(CARIBE_BOUNDS, { padding: [24, 24] });
+    }
+  }, [map, departamento, municipio, points]);
+
+  // 2) Capa de calor
+  useEffect(() => {
+    if (heatLayerRef.current) {
+      map.removeLayer(heatLayerRef.current);
+      heatLayerRef.current = null;
+    }
+
+    if (showHeat && points.length > 0) {
+      const heatPoints: [number, number, number][] = points
+        .filter((p) => p.latitude && p.longitude)
+        .map((p) => [p.latitude, p.longitude, 0.8]);
+
+      heatLayerRef.current = L.heatLayer(heatPoints, {
+        radius: 26,
+        blur: 18,
+        maxZoom: 15,
+        minOpacity: 0.3,
+        gradient: {
+          0.2: '#22c55e',
+          0.45: '#eab308',
+          0.7: '#f97316',
+          1.0: '#ef4444',
+        },
+      }).addTo(map);
+    }
+
+    return () => {
+      if (heatLayerRef.current) {
+        map.removeLayer(heatLayerRef.current);
+        heatLayerRef.current = null;
+      }
+    };
+  }, [map, points, showHeat]);
+
+  // 3) Capa de Clústeres y Marcadores con Popups interactivos
+  useEffect(() => {
+    if (clusterLayerRef.current) {
+      map.removeLayer(clusterLayerRef.current);
+      clusterLayerRef.current = null;
+    }
+
+    if (showMarkers && points.length > 0) {
+      const clusterGroup = L.markerClusterGroup({
+        chunkedLoading: true,
+        maxClusterRadius: 45,
+        showCoverageOnHover: false,
+        spiderfyOnMaxZoom: true,
+      });
+
+      points.forEach((p) => {
+        if (!p.latitude || !p.longitude) return;
+
+        const icon = createMarkerIcon(p.puntuacion);
+        const marker = L.marker([p.latitude, p.longitude], { icon });
+
+        const nombreSafe = escapeHtml(p.nombre || 'Sitio turístico');
+        const catSafe = p.categoria ? escapeHtml(p.categoria) : null;
+        const scoreFormatted =
+          p.puntuacion != null ? p.puntuacion.toFixed(1) : null;
+
+        marker.bindPopup(`
+          <div class="map-popup-content">
+            <div class="map-popup-header">
+              <h4 class="map-popup-name">${nombreSafe}</h4>
+              ${
+                scoreFormatted
+                  ? `<span class="map-popup-score">⭐ ${scoreFormatted}</span>`
+                  : ''
+              }
+            </div>
+            ${catSafe ? `<div class="map-popup-category">${catSafe}</div>` : ''}
+            <div class="map-popup-footer">
+              <span class="map-popup-source">Foursquare</span>
+              <span class="map-popup-geo">${p.latitude.toFixed(3)}, ${p.longitude.toFixed(3)}</span>
+            </div>
+          </div>
+        `);
+
+        clusterGroup.addLayer(marker);
+      });
+
+      clusterGroup.addTo(map);
+      clusterLayerRef.current = clusterGroup;
+    }
+
+    return () => {
+      if (clusterLayerRef.current) {
+        map.removeLayer(clusterLayerRef.current);
+        clusterLayerRef.current = null;
+      }
+    };
+  }, [map, points, showMarkers]);
+
+  return null;
+}
+
+const Heatmap: React.FC<HeatmapProps> = ({
+  points,
+  departamento,
+  municipio,
+}) => {
+  const [showHeat, setShowHeat] = useState(true);
+  const [showMarkers, setShowMarkers] = useState(true);
+
+  const geo = getDepartmentGeo(departamento);
+  const initialCenter = geo?.center ?? [10.0, -74.5];
 
   return (
-    <MapContainer
-      center={[6.244, -75.581]} // Coordenadas por defecto (ej. Medellín)
-      zoom={6}
-      style={{ height: '400px', width: '100%', borderRadius: '12px' }}
-      ref={mapRef}
-    >
-      <TileLayer
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-      />
-    </MapContainer>
+    <div className="map-wrapper">
+      {/* Barra de controles visuales sobre el mapa */}
+      <div className="map-view-controls">
+        <button
+          type="button"
+          className={`map-view-btn ${showMarkers ? 'active' : ''}`}
+          onClick={() => setShowMarkers((v) => !v)}
+          title="Ver marcadores y clústeres interactivos de sitios"
+        >
+          <span className="dot teal" /> Marcadores ({points.length})
+        </button>
+        <button
+          type="button"
+          className={`map-view-btn ${showHeat ? 'active' : ''}`}
+          onClick={() => setShowHeat((v) => !v)}
+          title="Ver mapa de calor de densidad"
+        >
+          <span className="dot orange" /> Mapa de calor
+        </button>
+      </div>
+
+      <MapContainer
+        center={initialCenter as [number, number]}
+        zoom={8}
+        scrollWheelZoom={true}
+        style={{ height: '100%', width: '100%' }}
+      >
+        <TileLayer
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        />
+        <MapLayers
+          points={points}
+          departamento={departamento}
+          municipio={municipio}
+          showHeat={showHeat}
+          showMarkers={showMarkers}
+        />
+      </MapContainer>
+    </div>
   );
 };
 
