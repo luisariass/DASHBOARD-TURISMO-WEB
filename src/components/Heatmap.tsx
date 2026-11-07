@@ -64,28 +64,46 @@ function MapLayers({
   const heatLayerRef = useRef<any>(null);
   const clusterLayerRef = useRef<any>(null);
 
-  // 1) Encuadre dinámico
+  // 1) Encuadre dinámico y restricción en cascada (Departamento -> Municipio)
   useEffect(() => {
-    // Si hay un municipio seleccionado y tenemos puntos, enfocar en esos puntos
+    // A) CASO: Municipio seleccionado y con puntos
     if (municipio && points.length > 0) {
       const validCoords = points
         .filter((p) => p.latitude && p.longitude)
         .map((p) => [p.latitude, p.longitude] as [number, number]);
 
       if (validCoords.length > 0) {
-        const bounds = L.latLngBounds(validCoords);
-        map.fitBounds(bounds, { padding: [50, 50], maxZoom: 14 });
+        const munBounds = L.latLngBounds(validCoords);
+
+        // Si los puntos están muy juntos (o es un único punto), aseguramos un margen adecuado
+        // para que no quede bloqueado en un punto microscópico
+        const southWest = munBounds.getSouthWest();
+        const northEast = munBounds.getNorthEast();
+        const latDiff = Math.abs(northEast.lat - southWest.lat);
+        const lngDiff = Math.abs(northEast.lng - southWest.lng);
+
+        const safeBounds =
+          latDiff < 0.04 || lngDiff < 0.04
+            ? munBounds.pad(0.8)
+            : munBounds.pad(0.3);
+
+        // 🔒 Bloqueo estricto al área del municipio:
+        map.setMinZoom(11);
+        map.setMaxBounds(safeBounds);
+        map.fitBounds(munBounds, { padding: [50, 50], maxZoom: 15 });
         return;
       }
     }
 
-    // Encuadre por departamento
+    // B) CASO: Nivel Departamento (o vista regional Caribe si no hay departamento)
     const geo = getDepartmentGeo(departamento);
-    if (geo) {
-      map.fitBounds(geo.bounds, { padding: [24, 24] });
-    } else {
-      map.fitBounds(CARIBE_BOUNDS, { padding: [24, 24] });
-    }
+    const targetBounds = geo ? geo.bounds : CARIBE_BOUNDS;
+    const depBounds = L.latLngBounds(targetBounds).pad(0.12);
+
+    // 🔒 Bloqueo al departamento:
+    map.setMinZoom(7);
+    map.setMaxBounds(depBounds);
+    map.fitBounds(targetBounds, { padding: [24, 24] });
   }, [map, departamento, municipio, points]);
 
   // 2) Capa de calor
@@ -220,12 +238,14 @@ const Heatmap: React.FC<HeatmapProps> = ({
       <MapContainer
         center={initialCenter as [number, number]}
         zoom={8}
+        minZoom={7}
+        maxBoundsViscosity={1.0}
         scrollWheelZoom={true}
         style={{ height: '100%', width: '100%' }}
       >
         <TileLayer
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
+          attribution='Esri ArcGIS World Street Map'
         />
         <MapLayers
           points={points}

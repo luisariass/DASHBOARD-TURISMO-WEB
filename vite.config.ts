@@ -10,7 +10,9 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
-  // envDir ya no se define: el .env vive en la raíz de este repo, que es el
-  // valor por defecto. Antes apuntaba a '..' porque el frontend era una
-  // subcarpeta del monorepo.
+  server: {
+    host: true, // Escucha en todas las interfaces de red (0.0.0.0)
+    //allowedHosts: true, // Permite que devtunnels (o cualquier host externo) se conecte
+    //allowedHosts: ['.devtunnels.ms']
+  },
 })
