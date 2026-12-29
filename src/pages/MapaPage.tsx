@@ -172,6 +172,43 @@ export function MapaPage({
             <span>Mayor densidad</span>
           </div>
         </div>
+
+        {/* Alternativa tabular nativa accesible para explorar sitios sin depender del mapa visual */}
+        {showCountBadge && heatmap.data && heatmap.data.length > 0 && (
+          <details className="map-a11y-list">
+            <summary className="map-a11y-summary">
+              Ver listado accesible de sitios ({heatmap.data.length})
+            </summary>
+            <div className="table-scroll">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Sitio</th>
+                    <th>Categoría</th>
+                    <th>Calificación</th>
+                    <th>Coordenadas</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {heatmap.data.map((p, idx) => (
+                    <tr key={p._id ?? `${p.latitude}-${p.longitude}-${idx}`}>
+                      <td className="cell-strong">{p.nombre || 'Sitio turístico'}</td>
+                      <td className="cell-muted">{p.categoria || '—'}</td>
+                      <td>
+                        {typeof p.puntuacion === 'number'
+                          ? `${p.puntuacion.toFixed(1)}/10`
+                          : '—'}
+                      </td>
+                      <td className="cell-muted">
+                        {p.latitude.toFixed(4)}, {p.longitude.toFixed(4)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        )}
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import {
   Navigate,
   Outlet,
@@ -15,11 +15,17 @@ import {
 } from '@/utils/slugs';
 import { DashboardLayout } from '@/layouts/DashboardLayout';
 import { ViewKey } from '@/components/Sidebar';
-import { EmptyState, SelectPrompt } from '@/components/States';
+import { EmptyState, MapSkeleton, SelectPrompt, TableSkeleton } from '@/components/States';
 import { MapIcon } from '@/components/icons';
 import { ResumenPage } from '@/pages/ResumenPage';
-import { MapaPage } from '@/pages/MapaPage';
-import { DatosPage } from '@/pages/DatosPage';
+
+// Code-splitting por ruta para mantener ligero el bundle inicial (Leaflet y Recharts se descargan bajo demanda)
+const MapaPage = lazy(() =>
+  import('@/pages/MapaPage').then((mod) => ({ default: mod.MapaPage })),
+);
+const DatosPage = lazy(() =>
+  import('@/pages/DatosPage').then((mod) => ({ default: mod.DatosPage })),
+);
 
 interface DepartmentContext {
   departamento: string;
@@ -140,7 +146,17 @@ export function ResumenRoute() {
 
 export function DatosRoute() {
   const { departamento } = useOutletContext<DepartmentContext>();
-  return <DatosPage departamento={departamento} />;
+  return (
+    <Suspense
+      fallback={
+        <div className="panel view-enter">
+          <TableSkeleton rows={6} />
+        </div>
+      }
+    >
+      <DatosPage departamento={departamento} />
+    </Suspense>
+  );
 }
 
 export function MapaRoute() {
@@ -158,11 +174,21 @@ export function MapaRoute() {
   };
 
   return (
-    <MapaPage
-      departamento={departamento}
-      municipioSlug={municipioSlug}
-      onMunicipioChange={handleMunicipioChange}
-    />
+    <Suspense
+      fallback={
+        <div className="panel view-enter">
+          <div className="map-frame">
+            <MapSkeleton label="Cargando vista del mapa…" />
+          </div>
+        </div>
+      }
+    >
+      <MapaPage
+        departamento={departamento}
+        municipioSlug={municipioSlug}
+        onMunicipioChange={handleMunicipioChange}
+      />
+    </Suspense>
   );
 }
 

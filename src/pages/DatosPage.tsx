@@ -16,10 +16,14 @@ import {
   CalendarIcon,
   ChevronIcon,
   CloseIcon,
+  DownloadIcon,
   GridIcon,
   ListIcon,
   SearchIcon,
 } from '@/components/icons';
+import { ExportColumn } from '@/utils/exportData';
+import { ExplorerCharts } from '@/pages/datos/ExplorerCharts';
+import { ExportModal } from '@/pages/datos/ExportModal';
 import { Site, Reviewer, Tip } from '@/types/api';
 
 type ExplorerTab = 'sitios' | 'opiniones' | 'comunidad';
@@ -137,9 +141,11 @@ export function DatosPage({ departamento }: DatosPageProps) {
   const [tipsView, setTipsView] = useState<TipsViewMode>('cards');
   const [tipsCardPage, setTipsCardPage] = useState(1);
 
-  // Drawer de detalle
+  // Drawer de detalle y exportador
   const [selected, setSelected] = useState<SelectedDetail | null>(null);
   const closeDrawer = useCallback(() => setSelected(null), []);
+  const [exportOpen, setExportOpen] = useState(false);
+  const closeExport = useCallback(() => setExportOpen(false), []);
 
   // Reinicia filtros locales al cambiar de departamento
   useEffect(() => {
@@ -150,13 +156,15 @@ export function DatosPage({ departamento }: DatosPageProps) {
     setRatingFilter('all');
     setTipsCardPage(1);
     setSelected(null);
+    setExportOpen(false);
   }, [departamento]);
 
-  // Al cambiar de pestaña conserva municipioFilter, limpia búsqueda y cierra drawer
+  // Al cambiar de pestaña conserva municipioFilter, limpia búsqueda y cierra drawers
   const handleTabChange = (nextTab: ExplorerTab) => {
     setSearch('');
     setTipsCardPage(1);
     setSelected(null);
+    setExportOpen(false);
     const next = new URLSearchParams(searchParams);
     if (nextTab === 'sitios') {
       next.delete('tab');
@@ -528,6 +536,191 @@ export function DatosPage({ departamento }: DatosPageProps) {
     </button>
   ) : undefined;
 
+  // Navegación por teclado WAI-ARIA en tablist (ArrowLeft / ArrowRight / Home / End)
+  const handleTabKeyDown = (
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    const lastIdx = EXPLORER_TABS.length - 1;
+    let nextIdx = -1;
+
+    if (e.key === 'ArrowRight') nextIdx = index === lastIdx ? 0 : index + 1;
+    else if (e.key === 'ArrowLeft') nextIdx = index === 0 ? lastIdx : index - 1;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = lastIdx;
+
+    if (nextIdx === -1) return;
+    e.preventDefault();
+    const nextTab = EXPLORER_TABS[nextIdx].key;
+    handleTabChange(nextTab);
+    document.getElementById(`tab-${nextTab}`)?.focus();
+  };
+
+  // Toggle interactivo desde los gráficos superiores
+  const handleToggleCategory = (cat: string) => {
+    setCategoryFilter((prev) =>
+      normalizeText(prev) === normalizeText(cat) ? '' : cat,
+    );
+  };
+
+  const handleToggleMunicipio = (mun: string) => {
+    setMunicipioFilter((prev) =>
+      normalizeText(prev) === normalizeText(mun) ? '' : mun,
+    );
+  };
+
+  const handleSelectAuthor = (author: string) => {
+    setSearch((prev) =>
+      normalizeText(prev) === normalizeText(author) ? '' : author,
+    );
+  };
+
+  // Columnas exportables con etiquetas humanas (plantilla-reporte)
+  const siteExportColumns = useMemo<ExportColumn<UnifiedSite>[]>(
+    () => [
+      { key: 'nombre', label: 'Sitio', essential: true, getValue: (r) => r.nombre ?? '' },
+      {
+        key: 'source',
+        label: 'Fuente',
+        essential: true,
+        getValue: (r) => (r.source === 'google' ? 'Google Maps' : 'Foursquare'),
+      },
+      {
+        key: 'puntuacion',
+        label: 'Calificación',
+        essential: true,
+        getValue: (r) =>
+          typeof r.puntuacion === 'number' && Number.isFinite(r.puntuacion)
+            ? Number(r.puntuacion.toFixed(1))
+            : '',
+      },
+      {
+        key: 'escala',
+        label: 'Escala',
+        getValue: (r) => (r.source === 'google' ? '5' : '10'),
+      },
+      {
+        key: 'categoria',
+        label: 'Categoría',
+        essential: true,
+        getValue: (r) => r.categoria ?? '',
+      },
+      {
+        key: 'municipio',
+        label: 'Municipio',
+        essential: true,
+        getValue: (r) => r.municipio ?? '',
+      },
+      {
+        key: 'departamento',
+        label: 'Departamento',
+        getValue: (r) => r.departamento ?? departamento,
+      },
+      { key: '_id', label: 'Referencia', getValue: (r) => r._id },
+    ],
+    [departamento],
+  );
+
+  const tipExportColumns = useMemo<ExportColumn<Tip>[]>(
+    () => [
+      {
+        key: 'reviewed_place',
+        label: 'Lugar reseñado',
+        essential: true,
+        getValue: (r) => r.tip?.reviewed_place ?? '',
+      },
+      {
+        key: 'reviewed_category',
+        label: 'Categoría',
+        getValue: (r) => r.tip?.reviewed_category ?? '',
+      },
+      {
+        key: 'score',
+        label: 'Puntaje',
+        essential: true,
+        getValue: (r) =>
+          typeof r.tip?.score === 'number' && Number.isFinite(r.tip.score)
+            ? Number(r.tip.score.toFixed(1))
+            : '',
+      },
+      {
+        key: 'date',
+        label: 'Fecha',
+        essential: true,
+        getValue: (r) => formatTipDate(r.tip?.date),
+      },
+      {
+        key: 'user_name',
+        label: 'Autor',
+        essential: true,
+        getValue: (r) => r.user_name ?? '',
+      },
+      {
+        key: 'municipio',
+        label: 'Municipio',
+        essential: true,
+        getValue: (r) => r.municipio ?? '',
+      },
+      {
+        key: 'comment',
+        label: 'Comentario',
+        essential: true,
+        getValue: (r) => r.tip?.comment ?? '',
+      },
+    ],
+    [],
+  );
+
+  const reviewerExportColumns = useMemo<ExportColumn<ReviewerRow>[]>(
+    () => [
+      {
+        key: 'user_name',
+        label: 'Reseñante',
+        essential: true,
+        getValue: (r) => r.user_name ?? '',
+      },
+      {
+        key: 'municipio',
+        label: 'Municipio',
+        essential: true,
+        getValue: (r) => r.municipio ?? '',
+      },
+      {
+        key: 'departamento',
+        label: 'Departamento',
+        getValue: (r) => r.departamento ?? departamento,
+      },
+      {
+        key: 'sampleTipCount',
+        label: 'Tips en muestra',
+        essential: true,
+        getValue: (r) => r.sampleTipCount,
+      },
+    ],
+    [departamento],
+  );
+
+  const activeExportCount =
+    activeTab === 'sitios'
+      ? filteredSites.length
+      : activeTab === 'opiniones'
+        ? filteredTips.length
+        : filteredReviewers.length;
+
+  const activeChartsLoading =
+    activeTab === 'sitios'
+      ? sitesLoading
+      : activeTab === 'opiniones'
+        ? tipsQuery.isLoading
+        : reviewersQuery.isLoading;
+
+  const activeChartsError =
+    activeTab === 'sitios'
+      ? sitesAllError
+      : activeTab === 'opiniones'
+        ? tipsQuery.isError
+        : reviewersQuery.isError;
+
   const renderTipsCards = () => {
     if (tipsQuery.isError) {
       return (
@@ -613,6 +806,7 @@ export function DatosPage({ departamento }: DatosPageProps) {
                     type="button"
                     className="inline-link-btn"
                     onClick={() => setSelected({ kind: 'tip', item: t })}
+                    aria-label={`Ver detalle de ${t.tip?.reviewed_place ?? 'esta opinión'}`}
                   >
                     Ver detalle
                   </button>
@@ -620,6 +814,7 @@ export function DatosPage({ departamento }: DatosPageProps) {
                     <Link
                       to={buildMapHref(departamento, t.municipio)}
                       className="inline-link-btn"
+                      aria-label={`Ver ${t.municipio} en el mapa`}
                     >
                       Mapa <ArrowRightIcon size={12} />
                     </Link>
@@ -631,7 +826,7 @@ export function DatosPage({ departamento }: DatosPageProps) {
         </div>
 
         {filteredTips.length > TIPS_CARDS_PAGE_SIZE && (
-          <div className="table-pagination" role="navigation" aria-label="Paginación de opiniones">
+          <nav className="table-pagination" aria-label="Paginación de opiniones">
             <span className="pagination-info">
               Mostrando {startIdx}–{endIdx} de {filteredTips.length}
             </span>
@@ -660,7 +855,7 @@ export function DatosPage({ departamento }: DatosPageProps) {
                 <ChevronIcon size={14} />
               </button>
             </div>
-          </div>
+          </nav>
         )}
       </>
     );
@@ -923,17 +1118,28 @@ export function DatosPage({ departamento }: DatosPageProps) {
 
   return (
     <div className="view-enter" key={`datos-${departamento}`}>
-      <div className="block-header">
-        <h1 className="block-title">Explorador de datos de {departamento}</h1>
-        <p className="block-sub">
-          Analiza sitios, opiniones de visitantes y comunidad. Selecciona un registro para ver su
-          detalle completo o saltar al mapa.
-        </p>
+      <div className="block-header block-header-row">
+        <div>
+          <h1 className="block-title">Explorador de datos de {departamento}</h1>
+          <p className="block-sub">
+            Analiza sitios, opiniones de visitantes y comunidad. Selecciona un registro para ver su
+            detalle completo o saltar al mapa.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="export-trigger-btn"
+          onClick={() => setExportOpen(true)}
+          disabled={activeChartsLoading || activeChartsError || activeExportCount === 0}
+        >
+          <DownloadIcon size={15} />
+          <span>Exportar</span>
+        </button>
       </div>
 
       <div className="explorer-top-row">
         <div className="tabs" role="tablist" aria-label="Entidades de datos">
-          {EXPLORER_TABS.map((t) => (
+          {EXPLORER_TABS.map((t, idx) => (
             <button
               key={t.key}
               id={`tab-${t.key}`}
@@ -941,8 +1147,10 @@ export function DatosPage({ departamento }: DatosPageProps) {
               role="tab"
               aria-selected={activeTab === t.key}
               aria-controls={`panel-${t.key}`}
+              tabIndex={activeTab === t.key ? 0 : -1}
               className={`tab ${activeTab === t.key ? 'active' : ''}`}
               onClick={() => handleTabChange(t.key)}
+              onKeyDown={(e) => handleTabKeyDown(e, idx)}
             >
               {t.label}
               <span className="tab-count">{tabCount(t.key)}</span>
@@ -973,6 +1181,21 @@ export function DatosPage({ departamento }: DatosPageProps) {
           </div>
         )}
       </div>
+
+      {/* Mini-widgets analíticos clicables con Recharts */}
+      <ExplorerCharts
+        activeTab={activeTab}
+        isLoading={activeChartsLoading}
+        isError={activeChartsError}
+        sites={unifiedSites}
+        tips={rawTips}
+        reviewers={reviewerRows}
+        activeCategory={categoryFilter}
+        activeMunicipio={municipioFilter}
+        onSelectCategory={handleToggleCategory}
+        onSelectMunicipio={handleToggleMunicipio}
+        onSelectAuthor={handleSelectAuthor}
+      />
 
       <div
         id={`panel-${activeTab}`}
@@ -1124,6 +1347,41 @@ export function DatosPage({ departamento }: DatosPageProps) {
       >
         {drawerMeta?.body}
       </DetailDrawer>
+      {/* Modal centrado independiente de reportes descargables (CSV / JSON) */}
+      {activeTab === 'sitios' ? (
+        <ExportModal<UnifiedSite>
+          open={exportOpen}
+          onClose={closeExport}
+          departamento={departamento}
+          datasetKey="sitios"
+          datasetLabel="Sitios (Foursquare + Google)"
+          rows={filteredSites}
+          columns={siteExportColumns}
+          hasActiveFilters={hasSitiosFilters}
+        />
+      ) : activeTab === 'opiniones' ? (
+        <ExportModal<Tip>
+          open={exportOpen}
+          onClose={closeExport}
+          departamento={departamento}
+          datasetKey="opiniones"
+          datasetLabel="Opiniones y tips"
+          rows={filteredTips}
+          columns={tipExportColumns}
+          hasActiveFilters={hasSimpleFilters}
+        />
+      ) : (
+        <ExportModal<ReviewerRow>
+          open={exportOpen}
+          onClose={closeExport}
+          departamento={departamento}
+          datasetKey="comunidad"
+          datasetLabel="Comunidad (reseñantes)"
+          rows={filteredReviewers}
+          columns={reviewerExportColumns}
+          hasActiveFilters={hasSimpleFilters}
+        />
+      )}
     </div>
   );
 }
