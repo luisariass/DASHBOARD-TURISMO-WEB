@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Sidebar, NAV_ITEMS, ViewKey } from '@/components/Sidebar';
 import { MenuIcon, GlobeIcon, ChevronIcon } from '@/components/icons';
 
@@ -31,6 +31,7 @@ export function DashboardLayout({
 }: DashboardLayoutProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const closeMobile = useCallback(() => setMobileOpen(false), []);
 
   const activeNav = activeView
     ? NAV_ITEMS.find((n) => n.key === activeView)
@@ -41,6 +42,10 @@ export function DashboardLayout({
 
   return (
     <div className="app-shell">
+      <a href="#main-content" className="skip-link">
+        Saltar al contenido principal
+      </a>
+
       <Sidebar
         active={activeView}
         getHref={getViewHref}
@@ -48,7 +53,7 @@ export function DashboardLayout({
         collapsed={collapsed}
         onToggleCollapse={() => setCollapsed((c) => !c)}
         mobileOpen={mobileOpen}
-        onCloseMobile={() => setMobileOpen(false)}
+        onCloseMobile={closeMobile}
       />
 
       <div className="app-main">
@@ -96,15 +101,12 @@ export function DashboardLayout({
           </div>
         </header>
 
-        <main className="content">{children}</main>
+        <main id="main-content" className="content" tabIndex={-1}>
+          {children}
+        </main>
 
         <footer className="footer">
           <span>© 2026 Dashboard Turístico del Caribe Colombiano</span>
-          <div className="footer-links">
-            <a href="#" className="footer-link">Documentación</a>
-            <a href="#" className="footer-link">API</a>
-            <a href="#" className="footer-link">Contacto</a>
-          </div>
         </footer>
       </div>
     </div>
