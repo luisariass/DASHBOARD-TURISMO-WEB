@@ -136,3 +136,51 @@ export const GlobeIcon = ({ size = 18, className }: IconProps) =>
     </>
   ));
 
+export const GridIcon = ({ size = 16, className }: IconProps) =>
+  base(size, className, (
+    <>
+      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      <rect x="14" y="14" width="7" height="7" rx="1.5" />
+    </>
+  ));
+
+export const ListIcon = ({ size = 16, className }: IconProps) =>
+  base(size, className, (
+    <>
+      <path d="M8 6h13" />
+      <path d="M8 12h13" />
+      <path d="M8 18h13" />
+      <circle cx="4" cy="6" r="1" fill="currentColor" stroke="none" />
+      <circle cx="4" cy="12" r="1" fill="currentColor" stroke="none" />
+      <circle cx="4" cy="18" r="1" fill="currentColor" stroke="none" />
+    </>
+  ));
+
+export const SortIcon = ({ size = 13, className }: IconProps) =>
+  base(size, className, (
+    <>
+      <path d="m8 9 4-4 4 4" />
+      <path d="m16 15-4 4-4-4" />
+    </>
+  ));
+
+export const CalendarIcon = ({ size = 13, className }: IconProps) =>
+  base(size, className, (
+    <>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M16 3v4" />
+      <path d="M8 3v4" />
+      <path d="M3 10h18" />
+    </>
+  ));
+
+export const ArrowRightIcon = ({ size = 15, className }: IconProps) =>
+  base(size, className, (
+    <>
+      <path d="M5 12h14" />
+      <path d="m13 6 6 6-6 6" />
+    </>
+  ));
+
