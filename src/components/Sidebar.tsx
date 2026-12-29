@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import {
   OverviewIcon,
   MapIcon,
@@ -38,8 +39,9 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 interface SidebarProps {
-  active: ViewKey;
-  onChange: (view: ViewKey) => void;
+  active?: ViewKey;
+  getHref: (view: ViewKey) => string;
+  disabled?: boolean;
   collapsed: boolean;
   onToggleCollapse: () => void;
   mobileOpen: boolean;
@@ -48,17 +50,13 @@ interface SidebarProps {
 
 export function Sidebar({
   active,
-  onChange,
+  getHref,
+  disabled = false,
   collapsed,
   onToggleCollapse,
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
-  const handleSelect = (view: ViewKey) => {
-    onChange(view);
-    onCloseMobile();
-  };
-
   return (
     <>
       {mobileOpen && <div className="sidebar-backdrop" onClick={onCloseMobile} aria-hidden="true" />}
@@ -67,7 +65,12 @@ export function Sidebar({
         className={`sidebar ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}
         aria-label="Navegación principal"
       >
-        <div className="sidebar-header">
+        <Link
+          to="/"
+          className="sidebar-header sidebar-header-link"
+          onClick={onCloseMobile}
+          aria-label="Turismo Caribe — Ir al inicio"
+        >
           <div className="sidebar-logo">
             <PalmIcon size={22} />
           </div>
@@ -75,23 +78,42 @@ export function Sidebar({
             <span className="sidebar-brand-title">Turismo Caribe</span>
             <span className="sidebar-brand-sub">Panel de análisis</span>
           </div>
-        </div>
+        </Link>
 
-        <nav className="sidebar-nav">
+        <nav className="sidebar-nav" aria-label="Secciones del panel">
           <span className="sidebar-section-label">Secciones</span>
-          {NAV_ITEMS.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              className={`nav-item ${active === item.key ? 'active' : ''}`}
-              onClick={() => handleSelect(item.key)}
-              aria-current={active === item.key ? 'page' : undefined}
-              title={collapsed ? item.label : undefined}
-            >
-              <span className="nav-item-icon">{item.icon}</span>
-              <span className="nav-item-label">{item.label}</span>
-            </button>
-          ))}
+          {NAV_ITEMS.map((item) => {
+            const isActive = active === item.key;
+            const tooltip = disabled
+              ? 'Selecciona un departamento primero'
+              : collapsed
+                ? item.label
+                : item.description;
+
+            return (
+              <Link
+                key={item.key}
+                to={getHref(item.key)}
+                className={`nav-item ${isActive ? 'active' : ''}`}
+                onClick={(e) => {
+                  if (disabled) {
+                    e.preventDefault();
+                    return;
+                  }
+                  onCloseMobile();
+                }}
+                aria-current={isActive ? 'page' : undefined}
+                aria-disabled={disabled || undefined}
+                aria-label={collapsed ? item.label : undefined}
+                title={tooltip}
+              >
+                <span className="nav-item-icon" aria-hidden="true">
+                  {item.icon}
+                </span>
+                <span className="nav-item-label">{item.label}</span>
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="sidebar-footer">
@@ -100,6 +122,7 @@ export function Sidebar({
             className="sidebar-collapse-btn"
             onClick={onToggleCollapse}
             aria-label={collapsed ? 'Expandir menú' : 'Colapsar menú'}
+            aria-expanded={!collapsed}
           >
             <ChevronIcon size={18} className="chev" />
             <span className="sidebar-footer-text">Colapsar menú</span>

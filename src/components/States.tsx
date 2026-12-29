@@ -17,16 +17,19 @@ export function EmptyState({
   title = 'Sin información',
   message,
   icon,
+  action,
 }: {
   title?: string;
   message: string;
   icon?: React.ReactNode;
+  action?: React.ReactNode;
 }) {
   return (
     <div className="state">
       <div className="state-icon">{icon ?? <TableIcon size={26} />}</div>
       <div className="state-title">{title}</div>
       <p className="state-text">{message}</p>
+      {action}
     </div>
   );
 }
@@ -87,6 +90,16 @@ export function TableSkeleton({ rows = 6 }: { rows?: number }) {
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="skeleton skeleton-row" />
       ))}
+    </div>
+  );
+}
+
+// Skeleton acorde al contenedor del mapa mientras cargan coordenadas o municipios.
+export function MapSkeleton({ label = 'Cargando mapa…' }: { label?: string }) {
+  return (
+    <div className="skeleton-map-wrap" role="status" aria-live="polite">
+      <div className="skeleton skeleton-map" aria-hidden="true" />
+      <span className="skeleton-map-label">{label}</span>
     </div>
   );
 }
