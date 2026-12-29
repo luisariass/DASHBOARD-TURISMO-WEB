@@ -1,5 +1,12 @@
 import React from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import {
+  Navigate,
+  Outlet,
+  useMatch,
+  useNavigate,
+  useOutletContext,
+  useParams,
+} from 'react-router-dom';
 import { useDepartamentos } from '@/hooks/useApi';
 import {
   departmentToSlug,
@@ -14,151 +21,174 @@ import { ResumenPage } from '@/pages/ResumenPage';
 import { MapaPage } from '@/pages/MapaPage';
 import { DatosPage } from '@/pages/DatosPage';
 
-const VALID_VIEWS: ViewKey[] = ['resumen', 'mapa', 'datos'];
-
-function parseViewParam(value: string | null, fallback: ViewKey): ViewKey {
-  if (value && VALID_VIEWS.includes(value as ViewKey)) {
-    return value as ViewKey;
-  }
-  return fallback;
+interface DepartmentContext {
+  departamento: string;
 }
 
-function buildDashboardHref(
-  basePath: string,
-  targetView: ViewKey,
-  hasMunicipio: boolean,
-): string {
-  const defaultView: ViewKey = hasMunicipio ? 'mapa' : 'resumen';
-  if (targetView === defaultView) {
-    return basePath;
-  }
-  return `${basePath}?vista=${targetView}`;
+function buildSectionHref(depSlug: string, view: ViewKey): string {
+  return `/${depSlug}/${view}`;
 }
 
 /**
- * Orquestador ligero de ruta: lee los parámetros de la URL (/:departamento,
- * /:departamento/:municipio y ?vista=), valida el departamento y delega la
- * carga de datos y renderizado a la página activa.
+ * Shell de rutas anidadas (Esquema B):
+ *   /:departamento/resumen
+ *   /:departamento/mapa
+ *   /:departamento/mapa/:municipio
+ *   /:departamento/datos
+ *
+ * Cada sección del Sidebar enlaza únicamente a su propio path sin arrastrar
+ * :municipio hacia vistas que solo filtran por departamento.
  */
-export function DashboardPage({ notFound = false }: { notFound?: boolean }) {
-  const { departamento: depSlugParam, municipio: munSlugParam } = useParams<{
-    departamento?: string;
-    municipio?: string;
-  }>();
-  const [searchParams] = useSearchParams();
+export function DashboardShell() {
+  const departamentos = useDepartamentos();
   const navigate = useNavigate();
 
-  const departamentos = useDepartamentos();
-  const departamentoSlug = notFound ? undefined : depSlugParam;
-  const municipioSlug = notFound ? undefined : munSlugParam;
+  const depMatch = useMatch('/:departamento/*');
+  const resumenMatch = useMatch('/:departamento/resumen');
+  const mapaMatch = useMatch('/:departamento/mapa');
+  const mapaMunMatch = useMatch('/:departamento/mapa/:municipio');
+  const datosMatch = useMatch('/:departamento/datos');
 
-  const departamento = slugToDepartment(departamentoSlug);
-  const invalidDepartment = Boolean(departamentoSlug) && !departamento;
-  const hasMunicipio = Boolean(departamento && municipioSlug);
+  const departamento = slugToDepartment(depMatch?.params.departamento);
+  const depSlug = departamento ? departmentToSlug(departamento) : undefined;
 
-  const defaultView: ViewKey = hasMunicipio ? 'mapa' : 'resumen';
-  const activeView = parseViewParam(searchParams.get('vista'), defaultView);
-
-  const basePath = departamento
-    ? `/${departmentToSlug(departamento)}${municipioSlug ? `/${municipioSlug}` : ''}`
-    : '/';
+  const activeView: ViewKey | undefined = departamento
+    ? mapaMatch || mapaMunMatch
+      ? 'mapa'
+      : datosMatch
+        ? 'datos'
+        : resumenMatch
+          ? 'resumen'
+          : undefined
+    : undefined;
 
   const getViewHref = (targetView: ViewKey) =>
-    buildDashboardHref(basePath, targetView, hasMunicipio);
+    depSlug ? buildSectionHref(depSlug, targetView) : '/';
 
   const handleDepartamentoChange = (newDep: string | undefined) => {
     if (!newDep) {
       navigate('/');
       return;
     }
-    const nextPath = `/${departmentToSlug(newDep)}`;
-    // Conserva la sección activa salvo si se viene de una ruta inválida o no encontrada
-    if (notFound || invalidDepartment) {
-      navigate(nextPath);
-      return;
-    }
-    navigate(buildDashboardHref(nextPath, activeView, false));
-  };
-
-  const handleMunicipioChange = (newMun: string | undefined) => {
-    if (!departamento) return;
-    const depPath = `/${departmentToSlug(departamento)}`;
-    if (!newMun) {
-      navigate(buildDashboardHref(depPath, 'mapa', false));
-      return;
-    }
-    navigate(`/${departmentToSlug(departamento)}/${municipalityToSlug(newMun)}`);
-  };
-
-  const renderContent = () => {
-    if (notFound) {
-      return (
-        <div className="panel view-enter">
-          <EmptyState
-            title="Ruta no encontrada"
-            message="La dirección solicitada no existe. Vuelve al inicio o elige un departamento en el selector superior."
-            icon={<MapIcon size={26} />}
-            action={
-              <button type="button" className="retry-btn" onClick={() => navigate('/')}>
-                Volver al inicio
-              </button>
-            }
-          />
-        </div>
-      );
-    }
-
-    if (invalidDepartment) {
-      return (
-        <div className="panel view-enter">
-          <EmptyState
-            title="Departamento no encontrado"
-            message={`No reconocemos el departamento «${departamentoSlug}». Elige uno de los departamentos del Caribe en el selector superior.`}
-            icon={<MapIcon size={26} />}
-            action={
-              <button type="button" className="retry-btn" onClick={() => navigate('/')}>
-                Volver al inicio
-              </button>
-            }
-          />
-        </div>
-      );
-    }
-
-    if (!departamento) {
-      return (
-        <div className="panel view-enter">
-          <SelectPrompt />
-        </div>
-      );
-    }
-
-    switch (activeView) {
-      case 'mapa':
-        return (
-          <MapaPage
-            departamento={departamento}
-            municipioSlug={municipioSlug}
-            onMunicipioChange={handleMunicipioChange}
-          />
-        );
-      case 'datos':
-        return <DatosPage departamento={departamento} />;
-      case 'resumen':
-      default:
-        return <ResumenPage departamento={departamento} />;
-    }
+    const nextSlug = departmentToSlug(newDep);
+    const nextView: ViewKey = activeView ?? 'resumen';
+    navigate(buildSectionHref(nextSlug, nextView));
   };
 
   return (
     <DashboardLayout
       activeView={activeView}
       getViewHref={getViewHref}
+      navDisabled={!departamento}
       departamento={departamento}
       departamentos={departamentos}
       onDepartamentoChange={handleDepartamentoChange}
     >
-      {renderContent()}
+      <Outlet />
     </DashboardLayout>
+  );
+}
+
+/**
+ * Valida el segmento :departamento antes de renderizar sus rutas hijas.
+ */
+export function DepartmentRoute() {
+  const { departamento: depSlugParam } = useParams<{ departamento?: string }>();
+  const navigate = useNavigate();
+  const departamento = slugToDepartment(depSlugParam);
+
+  if (!departamento) {
+    return (
+      <div className="panel view-enter">
+        <EmptyState
+          title="Departamento no encontrado"
+          message={`No reconocemos el departamento «${depSlugParam ?? ''}». Elige uno de los departamentos del Caribe en el selector superior.`}
+          icon={<MapIcon size={26} />}
+          action={
+            <button type="button" className="retry-btn" onClick={() => navigate('/')}>
+              Volver al inicio
+            </button>
+          }
+        />
+      </div>
+    );
+  }
+
+  return <Outlet context={{ departamento } satisfies DepartmentContext} />;
+}
+
+export function DepartmentIndexRedirect() {
+  const { departamento } = useOutletContext<DepartmentContext>();
+  return <Navigate to={buildSectionHref(departmentToSlug(departamento), 'resumen')} replace />;
+}
+
+export function LegacyMunicipioRedirect() {
+  const { departamento } = useOutletContext<DepartmentContext>();
+  const { legacyMunicipio } = useParams<{ legacyMunicipio?: string }>();
+  const depSlug = departmentToSlug(departamento);
+
+  if (!legacyMunicipio) {
+    return <Navigate to={buildSectionHref(depSlug, 'resumen')} replace />;
+  }
+  return <Navigate to={`/${depSlug}/mapa/${legacyMunicipio}`} replace />;
+}
+
+export function ResumenRoute() {
+  const { departamento } = useOutletContext<DepartmentContext>();
+  return <ResumenPage departamento={departamento} />;
+}
+
+export function DatosRoute() {
+  const { departamento } = useOutletContext<DepartmentContext>();
+  return <DatosPage departamento={departamento} />;
+}
+
+export function MapaRoute() {
+  const { departamento } = useOutletContext<DepartmentContext>();
+  const { municipio: municipioSlug } = useParams<{ municipio?: string }>();
+  const navigate = useNavigate();
+
+  const handleMunicipioChange = (newMun: string | undefined) => {
+    const depSlug = departmentToSlug(departamento);
+    if (!newMun) {
+      navigate(`/${depSlug}/mapa`);
+      return;
+    }
+    navigate(`/${depSlug}/mapa/${municipalityToSlug(newMun)}`);
+  };
+
+  return (
+    <MapaPage
+      departamento={departamento}
+      municipioSlug={municipioSlug}
+      onMunicipioChange={handleMunicipioChange}
+    />
+  );
+}
+
+export function HomePage() {
+  return (
+    <div className="panel view-enter">
+      <SelectPrompt />
+    </div>
+  );
+}
+
+export function NotFoundPage() {
+  const navigate = useNavigate();
+
+  return (
+    <div className="panel view-enter">
+      <EmptyState
+        title="Ruta no encontrada"
+        message="La dirección solicitada no existe. Vuelve al inicio o elige un departamento en el selector superior."
+        icon={<MapIcon size={26} />}
+        action={
+          <button type="button" className="retry-btn" onClick={() => navigate('/')}>
+            Volver al inicio
+          </button>
+        }
+      />
+    </div>
   );
 }

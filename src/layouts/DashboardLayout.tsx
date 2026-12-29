@@ -3,8 +3,11 @@ import { Sidebar, NAV_ITEMS, ViewKey } from '@/components/Sidebar';
 import { MenuIcon, GlobeIcon, ChevronIcon } from '@/components/icons';
 
 interface DashboardLayoutProps {
-  activeView: ViewKey;
+  activeView?: ViewKey;
+  headingTitle?: string;
+  headingSub?: string;
   getViewHref: (view: ViewKey) => string;
+  navDisabled?: boolean;
   departamento: string | undefined;
   departamentos: string[];
   onDepartamentoChange: (dep: string | undefined) => void;
@@ -17,7 +20,10 @@ interface DashboardLayoutProps {
  */
 export function DashboardLayout({
   activeView,
+  headingTitle,
+  headingSub,
   getViewHref,
+  navDisabled = false,
   departamento,
   departamentos,
   onDepartamentoChange,
@@ -26,13 +32,19 @@ export function DashboardLayout({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const activeNav = NAV_ITEMS.find((n) => n.key === activeView) ?? NAV_ITEMS[0];
+  const activeNav = activeView
+    ? NAV_ITEMS.find((n) => n.key === activeView)
+    : undefined;
+  const title = headingTitle ?? activeNav?.label ?? 'Turismo Caribe';
+  const subtitle =
+    headingSub ?? activeNav?.description ?? 'Explora datos turísticos del Caribe colombiano';
 
   return (
     <div className="app-shell">
       <Sidebar
         active={activeView}
         getHref={getViewHref}
+        disabled={navDisabled}
         collapsed={collapsed}
         onToggleCollapse={() => setCollapsed((c) => !c)}
         mobileOpen={mobileOpen}
@@ -52,8 +64,8 @@ export function DashboardLayout({
               <MenuIcon />
             </button>
             <div className="topbar-heading">
-              <div className="topbar-title">{activeNav.label}</div>
-              <div className="topbar-sub">{activeNav.description}</div>
+              <div className="topbar-title">{title}</div>
+              <div className="topbar-sub">{subtitle}</div>
             </div>
           </div>
 
