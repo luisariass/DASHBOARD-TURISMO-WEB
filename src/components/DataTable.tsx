@@ -136,14 +136,6 @@ export function DataTable<T extends Record<string, any>>({
     });
   };
 
-  const handleRowKeyDown = (e: React.KeyboardEvent<HTMLTableRowElement>, row: T) => {
-    if (!onRowClick) return;
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      onRowClick(row);
-    }
-  };
-
   if (isError) {
     return (
       <ErrorState
@@ -249,14 +241,31 @@ export function DataTable<T extends Record<string, any>>({
                       key={rowKey}
                       className={onRowClick ? 'table-row-clickable' : undefined}
                       onClick={onRowClick ? () => onRowClick(row) : undefined}
-                      onKeyDown={onRowClick ? (e) => handleRowKeyDown(e, row) : undefined}
-                      tabIndex={onRowClick ? 0 : undefined}
                     >
-                      {columns.map((col) => (
-                        <td key={col.key}>
-                          {col.render ? col.render(row) : valueFor(row, col) || '—'}
-                        </td>
-                      ))}
+                      {columns.map((col, colIdx) => {
+                        const cellContent = col.render
+                          ? col.render(row)
+                          : valueFor(row, col) || '—';
+
+                        return (
+                          <td key={col.key}>
+                            {onRowClick && colIdx === 0 ? (
+                              <button
+                                type="button"
+                                className="table-row-action-btn"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onRowClick(row);
+                                }}
+                              >
+                                {cellContent}
+                              </button>
+                            ) : (
+                              cellContent
+                            )}
+                          </td>
+                        );
+                      })}
                     </tr>
                   );
                 })}
@@ -265,7 +274,7 @@ export function DataTable<T extends Record<string, any>>({
           </div>
 
           {pageSize > 0 && sorted.length > pageSize && (
-            <div className="table-pagination" role="navigation" aria-label="Paginación de tabla">
+            <nav className="table-pagination" aria-label="Paginación de tabla">
               <span className="pagination-info">
                 Mostrando {startIdx}–{endIdx} de {sorted.length}
               </span>
@@ -294,7 +303,7 @@ export function DataTable<T extends Record<string, any>>({
                   <ChevronIcon size={14} />
                 </button>
               </div>
-            </div>
+            </nav>
           )}
         </>
       )}

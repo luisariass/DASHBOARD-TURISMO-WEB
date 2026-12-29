@@ -184,3 +184,21 @@ export const ArrowRightIcon = ({ size = 15, className }: IconProps) =>
     </>
   ));
 
+export const DownloadIcon = ({ size = 15, className }: IconProps) =>
+  base(size, className, (
+    <>
+      <path d="M12 3v12" />
+      <path d="m7 10 5 5 5-5" />
+      <path d="M5 21h14" />
+    </>
+  ));
+
+export const TrashIcon = ({ size = 13, className }: IconProps) =>
+  base(size, className, (
+    <>
+      <path d="M3 6h18" />
+      <path d="M8 6V4h8v2" />
+      <path d="M19 6l-1 14H6L5 6" />
+    </>
+  ));
+

@@ -34,7 +34,7 @@ function createMarkerIcon(puntuacion?: number | null) {
     className: 'custom-map-icon',
     html: `
       <div class="map-pin-pill ${badgeClass}">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <svg aria-hidden="true" focusable="false" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 21s-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-7 11-7 11Z" />
           <circle cx="12" cy="10" r="2.5" />
         </svg>
@@ -153,15 +153,34 @@ function MapLayers({
         maxClusterRadius: 45,
         showCoverageOnHover: false,
         spiderfyOnMaxZoom: true,
+        iconCreateFunction: (cluster: any) => {
+          const count = cluster.getChildCount();
+          const sizeClass =
+            count < 10
+              ? 'marker-cluster-small'
+              : count < 100
+                ? 'marker-cluster-medium'
+                : 'marker-cluster-large';
+          return L.divIcon({
+            html: `<div aria-label="${count} sitios agrupados, presiona para acercar"><span aria-hidden="true">${count}</span></div>`,
+            className: `marker-cluster ${sizeClass}`,
+            iconSize: L.point(40, 40),
+          });
+        },
       });
 
       points.forEach((p) => {
         if (!p.latitude || !p.longitude) return;
 
+        const markerLabel = p.nombre || 'Sitio turístico';
         const icon = createMarkerIcon(p.puntuacion);
-        const marker = L.marker([p.latitude, p.longitude], { icon });
+        const marker = L.marker([p.latitude, p.longitude], {
+          icon,
+          alt: markerLabel,
+          title: markerLabel,
+        });
 
-        const nombreSafe = escapeHtml(p.nombre || 'Sitio turístico');
+        const nombreSafe = escapeHtml(markerLabel);
         const catSafe = p.categoria ? escapeHtml(p.categoria) : null;
         const scoreFormatted =
           p.puntuacion != null ? p.puntuacion.toFixed(1) : null;
@@ -169,7 +188,7 @@ function MapLayers({
         marker.bindPopup(`
           <div class="map-popup-content">
             <div class="map-popup-header">
-              <h4 class="map-popup-name">${nombreSafe}</h4>
+              <h3 class="map-popup-name">${nombreSafe}</h3>
               ${
                 scoreFormatted
                   ? `<span class="map-popup-score">⭐ ${scoreFormatted}</span>`
@@ -213,25 +232,31 @@ const Heatmap: React.FC<HeatmapProps> = ({
   const geo = getDepartmentGeo(departamento);
   const initialCenter = geo?.center ?? [10.0, -74.5];
 
+  const regionLabel = `Mapa de densidad y sitios turísticos de ${
+    municipio ? `${municipio}, ${departamento ?? ''}` : departamento ?? 'la región Caribe'
+  }`;
+
   return (
-    <div className="map-wrapper">
+    <div className="map-wrapper" role="region" aria-label={regionLabel}>
       {/* Barra de controles visuales sobre el mapa */}
-      <div className="map-view-controls">
+      <div className="map-view-controls" role="group" aria-label="Capas del mapa">
         <button
           type="button"
           className={`map-view-btn ${showMarkers ? 'active' : ''}`}
+          aria-pressed={showMarkers}
           onClick={() => setShowMarkers((v) => !v)}
           title="Ver marcadores y clústeres interactivos de sitios"
         >
-          <span className="dot teal" /> Marcadores ({points.length})
+          <span className="dot teal" aria-hidden="true" /> Marcadores ({points.length})
         </button>
         <button
           type="button"
           className={`map-view-btn ${showHeat ? 'active' : ''}`}
+          aria-pressed={showHeat}
           onClick={() => setShowHeat((v) => !v)}
           title="Ver mapa de calor de densidad"
         >
-          <span className="dot orange" /> Mapa de calor
+          <span className="dot orange" aria-hidden="true" /> Mapa de calor
         </button>
       </div>
 

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   OverviewIcon,
@@ -6,7 +6,9 @@ import {
   TableIcon,
   PalmIcon,
   ChevronIcon,
+  CloseIcon,
 } from '@/components/icons';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 export type ViewKey = 'resumen' | 'mapa' | 'datos';
 
@@ -57,28 +59,54 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
+  const sidebarRef = useRef<HTMLElement>(null);
+  const mobileCloseBtnRef = useRef<HTMLButtonElement>(null);
+
+  // Atrapa foco y permite cerrar con Escape únicamente cuando opera como drawer móvil
+  useFocusTrap(mobileOpen, sidebarRef, onCloseMobile, mobileCloseBtnRef);
+
   return (
     <>
-      {mobileOpen && <div className="sidebar-backdrop" onClick={onCloseMobile} aria-hidden="true" />}
+      {mobileOpen && (
+        <div
+          className="sidebar-backdrop"
+          onClick={onCloseMobile}
+          aria-hidden="true"
+        />
+      )}
 
       <aside
+        ref={sidebarRef}
         className={`sidebar ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}
         aria-label="Navegación principal"
+        role={mobileOpen ? 'dialog' : undefined}
+        aria-modal={mobileOpen ? true : undefined}
       >
-        <Link
-          to="/"
-          className="sidebar-header sidebar-header-link"
-          onClick={onCloseMobile}
-          aria-label="Turismo Caribe — Ir al inicio"
-        >
-          <div className="sidebar-logo">
-            <PalmIcon size={22} />
-          </div>
-          <div className="sidebar-brand">
-            <span className="sidebar-brand-title">Turismo Caribe</span>
-            <span className="sidebar-brand-sub">Panel de análisis</span>
-          </div>
-        </Link>
+        <div className="sidebar-header">
+          <Link
+            to="/"
+            className="sidebar-header-link"
+            onClick={onCloseMobile}
+            aria-label="Turismo Caribe — Ir al inicio"
+          >
+            <div className="sidebar-logo">
+              <PalmIcon size={22} />
+            </div>
+            <div className="sidebar-brand">
+              <span className="sidebar-brand-title">Turismo Caribe</span>
+              <span className="sidebar-brand-sub">Panel de análisis</span>
+            </div>
+          </Link>
+          <button
+            ref={mobileCloseBtnRef}
+            type="button"
+            className="sidebar-mobile-close"
+            onClick={onCloseMobile}
+            aria-label="Cerrar menú de navegación"
+          >
+            <CloseIcon size={18} />
+          </button>
+        </div>
 
         <nav className="sidebar-nav" aria-label="Secciones del panel">
           <span className="sidebar-section-label">Secciones</span>
@@ -102,6 +130,7 @@ export function Sidebar({
                   }
                   onCloseMobile();
                 }}
+                tabIndex={disabled ? -1 : undefined}
                 aria-current={isActive ? 'page' : undefined}
                 aria-disabled={disabled || undefined}
                 aria-label={collapsed ? item.label : undefined}

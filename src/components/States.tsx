@@ -75,9 +75,15 @@ export function SelectPrompt() {
 // Skeleton para tarjetas de estadística.
 export function StatSkeletonGrid({ count = 4 }: { count?: number }) {
   return (
-    <div className="stats-grid" aria-hidden="true">
+    <div
+      className="stats-grid"
+      role="status"
+      aria-live="polite"
+      aria-label="Cargando estadísticas"
+    >
+      <span className="sr-only">Cargando estadísticas…</span>
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="skeleton skeleton-card" />
+        <div key={i} className="skeleton skeleton-card" aria-hidden="true" />
       ))}
     </div>
   );
@@ -86,9 +92,15 @@ export function StatSkeletonGrid({ count = 4 }: { count?: number }) {
 // Skeleton para filas de tabla.
 export function TableSkeleton({ rows = 6 }: { rows?: number }) {
   return (
-    <div aria-hidden="true" style={{ padding: '8px 0' }}>
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Cargando tabla de datos"
+      style={{ padding: '8px 0' }}
+    >
+      <span className="sr-only">Cargando tabla de datos…</span>
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="skeleton skeleton-row" />
+        <div key={i} className="skeleton skeleton-row" aria-hidden="true" />
       ))}
     </div>
   );

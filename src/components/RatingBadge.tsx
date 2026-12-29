@@ -25,15 +25,20 @@ export function RatingBadge({ value, scale, className = '' }: RatingBadgeProps) 
     variant = value >= 8 ? 'badge-success' : 'badge-warning';
   }
 
-  const ariaLabel = scale
+  const srText = scale
     ? `Calificación ${formatted} sobre ${scale}`
     : `Puntaje ${formatted}`;
 
   return (
-    <span className={`badge ${variant} ${className}`.trim()} aria-label={ariaLabel}>
+    <span className={`badge ${variant} ${className}`.trim()}>
+      <span className="sr-only">{srText}</span>
       <StarIcon size={12} />
-      <span>{formatted}</span>
-      {scale && <span className="rating-scale">/{scale}</span>}
+      <span aria-hidden="true">{formatted}</span>
+      {scale && (
+        <span className="rating-scale" aria-hidden="true">
+          /{scale}
+        </span>
+      )}
     </span>
   );
 }
